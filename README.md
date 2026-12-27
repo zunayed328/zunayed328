@@ -48,7 +48,7 @@ The training curve is replayed from a real run in my retinopathy notebook. The o
   <a href="https://zunayed7.netlify.app/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/project-portfolio-dark.svg"><img src="assets/project-portfolio-light.svg" alt="3D Portfolio: personal site built with React and Three.js" width="412"></picture></a>
 </p>
 
-**More work:** [DataMind AI](https://github.com/zunayed328/DataMind_AI), [AI Perimeter Defense](https://github.com/zunayed328/AI-Perimeter-Defense), [Cognixeno Tech](https://github.com/zunayed328/Cognixeno_Tech), [Bank Management System in C](https://github.com/zunayed328/Bank-Management-System), or [see all repositories](https://github.com/zunayed328?tab=repositories).
+**More work:** [DataMind AI](https://github.com/zunayed328/DataMind_AI), [AI Perimeter Defense](https://github.com/zunayed328/AI-Perimeter-Defense), [Cognixeno Tech](https://github.com/zunayed328/Cognixeno_Tech), [Bank Management System in C++](https://github.com/zunayed328/Bank-Management-System), or [see all repositories](https://github.com/zunayed328?tab=repositories).
 
 ## Tech stack
 
