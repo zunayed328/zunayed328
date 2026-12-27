@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>film</title><canvas id="c"></canvas>
+<script src="engine.js"></script><script src="shaders.js"></script><script src="stage.js"></script><script src="fire.js"></script><script src="letters.js"></script><script src="creatures.js"></script><script src="dragon.js"></script>
+<script>
+// boot(name, width, height) prepares a film; frame(second, samples) draws one picture and sends it to render.mjs
+const films = {}; let stage, scene, W, H;
+const boot = async (name, w, h, opt = {}) => { W = w; H = h; stage = makeStage(document.getElementById('c'), w, h, !!opt.clear);
+  const load = s => new Promise((ok, no) => { const e = document.createElement('script'); e.src = s; e.onload = ok; e.onerror = () => no(new Error('no film ' + s)); document.head.append(e); }), file = name.split(':')[0] + '.js';
+  await load(file).catch(() => new Promise(r => setTimeout(r, 700)).then(() => load(file)));       // a busy computer sometimes needs a second try
+  scene = await films[name.split(':')[0]](stage, { w, h, part: name.split(':')[1], ...opt }); if (opt.view) { const [x, y, d] = opt.view.split(',').map(Number), all = scene.at; scene.at = t => { const q = all(t); return { ...q, camera: { eye: [x, y + d * .09, d], to: [x, y, 0], fov: .368 } }; }; }      // --view x,y,distance looks closer
+  return JSON.stringify(scene.about || {}); };
+const frame = async (t, samples, shutter) => { const a = performance.now(); if (scene.before) scene.before(t); const px = stage.shoot(scene.at, t, { samples, shutter }); await fetch('/frame', { method: 'POST', body: px }); return Math.round(performance.now() - a); };
+</script>

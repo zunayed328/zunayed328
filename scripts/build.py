@@ -1,11 +1,15 @@
 """Draws every image used in the profile README.
 
-  python scripts/build.py             redraw everything (needs numpy, and scripts/blackhole.webp)
+  python scripts/build.py             redraw everything (needs numpy)
   python scripts/build.py --activity  redraw only the contribution city (used by the workflow,
                                       standard library only)
 
+blackhole.py prepares the picture in the header and only has to run again when it is changed.
+The films (Bug and Patch, the marble machine and the little dragons) are made in the folder film.
+
 Needs GITHUB_TOKEN (or a saved calendar passed with --calendar FILE) for the contributions.
 GitHub shows README images without JavaScript, so everything here is plain SVG animation.
+The names that end in -small are the versions for phones.
 """
 import base64, json, math, os, random, sys, urllib.request
 from datetime import date
@@ -62,16 +66,16 @@ def chips(items, x, y, max_x, t, size=12.5, gap=7):
 
 
 # ---------------------------------------------------------------- glass
-CW, TOP = 412, 20          # card width, and the space above a card where its sphere floats
+CW, TOP, FOOT = 412, 20, 14     # card width, and the space above and below a card where its spheres float
 BALLS = {"gold": ("#FFF1C4", "#E9BC58", "#7A4712"), "steel": ("#E2EFFF", "#6C9FE6", "#17315F")}
 
 
-def glass(w, h, title, body, balls=(("gold", 352, 26, 24), ("steel", 28, None, 11)), hover=None, css=""):
+def glass(w, h, title, body, balls=(("gold", 352, 28, 24), ("steel", 28, None, 11)), hover=None, css=""):
     """A floating glass panel. Spheres drift behind it: sharp outside the panel, blurred through it.
 
     hover=(slot, slots) makes a light and water rings cross the card in turn with its neighbours.
     """
-    x0, y0, pw, ph = 4, TOP, w - 8, h - TOP - 6
+    x0, y0, pw, ph = 4, TOP, w - 8, h - TOP - FOOT
     defs = [f'<clipPath id="p"><rect x="{x0}" y="{y0}" width="{pw}" height="{ph}" rx="18"/></clipPath>'
             f'<linearGradient id="pane" x2=".6" y2="1"><stop stop-color="#1A2A54"/><stop offset=".55" stop-color="#0D1733"/><stop offset="1" stop-color="#0A1129"/></linearGradient>'
             f'<linearGradient id="edge" x2="1" y2="1"><stop stop-color="#FFFFFF" stop-opacity=".75"/><stop offset=".35" stop-color="#FFFFFF" stop-opacity=".12"/>'
@@ -80,7 +84,7 @@ def glass(w, h, title, body, balls=(("gold", 352, 26, 24), ("steel", 28, None, 1
     sharp, soft = "", ""
     for i, (kind, bx, by, r) in enumerate(balls):
         a, b, c = BALLS[kind]
-        by = h - 10 if by is None else by
+        by = h - r - 6 if by is None else by
         defs.append(f'<radialGradient id="b{i}" cx=".36" cy=".3" r=".75"><stop stop-color="{a}"/><stop offset=".45" stop-color="{b}"/><stop offset="1" stop-color="{c}"/></radialGradient>'
                     f'<radialGradient id="s{i}"><stop stop-color="{b}" stop-opacity=".62"/><stop offset=".45" stop-color="{b}" stop-opacity=".34"/><stop offset="1" stop-color="{b}" stop-opacity="0"/></radialGradient>')
         move = f'style="animation:bob {5+i*1.7}s ease-in-out {-i*1.3}s infinite"'
@@ -116,7 +120,7 @@ def glass(w, h, title, body, balls=(("gold", 352, 26, 24), ("steel", 28, None, 1
 
 
 # ---------------------------------------------------------------- header
-ENDINGS = ["at the back of an eye", "at what is inside a medicine", "at pictures that never leave the hospital", "at code, line by line"]
+ENDINGS = ["at the smallest details", "at what is inside a medicine", "at pictures that never leave the hospital", "at code, line by line"]
 
 
 def typed(phrases, x, y, size, cw, dur, color, cursor):
@@ -138,123 +142,308 @@ def typed(phrases, x, y, size, cw, dur, color, cursor):
     return f"<defs>{defs}</defs>{lines}"
 
 
-def hero(t):
-    W, H, FW, FH, COLS, ROWS, FPS = 860, 300, 540, 338, 2, 32, 15
+def comet(path, length, start, speed, loop, color, w=2, tail=110, glow=0):
+    """A streak of light along a path: a bright head, and a tail that follows every bend."""
+    out, end = "", start + length / speed
+    k = lambda *v: ";".join(num(min(x / loop, 1)) for x in v)
+    for part, op, thick in ((.08, glow, 5), (.17, glow, 4.2), (.28, glow, 3.4), (.42, glow, 2.6), (.60, glow, 1.8), (1, .12, .6), (.62, .22, .75), (.34, .45, .9), (.12, 1, 1)):
+        if not op:
+            continue
+        n = tail * part
+        out += (f'<path d="{path}" fill="none" stroke="{color}" stroke-width="{w*thick:.1f}" stroke-opacity="{op}" stroke-linecap="round" stroke-dasharray="{n:.0f} {length+n+60:.0f}" stroke-dashoffset="{n+9:.0f}">'
+                f'<animate attributeName="stroke-dashoffset" dur="{loop}s" repeatCount="indefinite" keyTimes="0;{k(start-9/speed, start+(length+n)/speed)};1" values="{n+9:.0f};{n+9:.0f};{-length:.0f};{-length:.0f}"/></path>')
+    out += (f'<g><circle r="{w*4:.0f}" fill="url(#head)"/><animateMotion dur="{loop}s" repeatCount="indefinite" calcMode="linear" keyTimes="0;{k(start, end)};1" keyPoints="0;0;1;1" path="{path}"/></g>')
+    last = start + (length + tail) / speed
+    return (f'<g opacity="0">{out}<animate attributeName="opacity" dur="{loop}s" repeatCount="indefinite" keyTimes="0;{k(start, start+.18, end-.25, last)};1" values="0;0;1;.9;0;0"/></g>')
+
+
+def beam(w, h, r, loop, color, tail=170):
+    """A small light that runs around the edge of a card."""
+    length = 2 * (w + h - 4 * r) + 2 * math.pi * r
+    out = ""
+    for part, op in ((1, .22), (.55, .35), (.2, .9)):
+        n = tail * part
+        out += (f'<rect x=".75" y=".75" width="{w-1.5}" height="{h-1.5}" rx="{r}" fill="none" stroke="{color}" stroke-opacity="{op}" stroke-width="1.5" stroke-dasharray="{n:.0f} {length-n:.1f}">'
+                f'<animate attributeName="stroke-dashoffset" dur="{loop}s" repeatCount="indefinite" values="{n:.0f};{n-length:.1f}"/></rect>')
+    return out
+
+
+def bent_light(cx, cy, px=39.0, heading=16, leave=52):
+    """The path of a light ray that circles the black hole once and escapes.
+
+    It obeys the same equation as the picture (see blackhole.py). The aim b is searched
+    so that the ray leaves in the wanted direction: a hair closer and it would fall in.
+    """
+    def run(b):
+        a = math.radians(heading)
+        d, side = (math.cos(a), math.sin(a)), (math.sin(a), -math.cos(a))
+        x, y, vx, vy = -9 * d[0] + b * side[0], -9 * d[1] + b * side[1], *d
+        h2, turned, pts = (x * vy - y * vx) ** 2, 0.0, [(x, y)]
+        while True:
+            r = math.hypot(x, y)
+            if r < 1.02:
+                return None, pts
+            if r > 9.2 and x * vx + y * vy > 0:
+                return math.degrees(turned), pts
+            dt, old = min(.05, .03 * r), math.atan2(vy, vx)
+            f = -1.5 * h2 / r ** 5
+            mx, my = vx + f * x * dt / 2, vy + f * y * dt / 2
+            x, y = x + mx * dt, y + my * dt
+            f = -1.5 * h2 / math.hypot(x, y) ** 5
+            vx, vy = mx + f * x * dt / 2, my + f * y * dt / 2
+            turned += (math.atan2(vy, vx) - old + math.pi) % (2 * math.pi) - math.pi
+            pts.append((x, y))
+    lo, hi, want = 2.55, 3.4, 360 + leave - heading
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        turned, _pts = run(mid)
+        if turned is None or turned > want:
+            lo = mid
+        else:
+            hi = mid
+    pts = [(cx + x * px, cy + y * px) for x, y in run(hi)[1][::5]]
+    length = sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
+    return "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in pts), length
+
+
+def hero(t, small=False):
+    """The header. small=True is the taller version for phones."""
+    W, H, FW, FH, COLS, ROWS, FPS = *((440, 458) if small else (860, 300)), 540, 338, 2, 32, 15
     strip = base64.b64encode((HERE / "blackhole.webp").read_bytes()).decode()
-    vw = H * FW / FH
+    k, cy = 300 / FH, 150
+    vw = FW * k
+    left = 220 - .53 * vw if small else W - vw
+    cx = left + .53 * vw                                    # centre of the black hole
     r = random.Random(4)
-    stars = "".join(f'<circle cx="{r.uniform(10, 470):.0f}" cy="{r.uniform(8, H-8):.0f}" r="{r.choice([.7, .8, 1, 1.4])}" fill="{r.choice(["#FFFFFF", "#CFE0FF", "#FFE2A6"])}" '
-                    f'style="animation:pulse {r.uniform(2.5, 6):.1f}s ease-in-out {-r.uniform(0, 6):.1f}s infinite"/>' for _ in range(70))
-    # a shooting star now and then
-    meteor = ('<g opacity="0"><path d="M0 0L-90 -26" stroke="url(#m)" stroke-width="2" stroke-linecap="round"/><animateTransform attributeName="transform" type="translate" dur="9s" '
-              'repeatCount="indefinite" keyTimes="0;.62;.72;1" values="40 -10;40 -10;430 104;430 104"/><animate attributeName="opacity" dur="9s" repeatCount="indefinite" '
-              'keyTimes="0;.62;.64;.70;.72;1" values="0;0;1;1;0;0"/></g>')
+    lines = [(300, 446)] if small else [(62, 114), (126, 153), (162, 184), (230, 252)]
+    sky = [(r.uniform(10, W - 10 if small else 480), r.uniform(8, H - 8)) for _ in range(150)]
+    sky = [(x, y) for x, y in sky if (not any(a < y < b for a, b in lines) or x < 16 or x > 470)        # none behind the words
+           and ((x - cx) / 215) ** 2 + ((y - cy) / 95) ** 2 > 1]                                       # and none in front of the disk
+    stars = "".join(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r.choice([.7, .8, 1, 1.4])}" fill="{r.choice(["#FFFFFF", "#CFE0FF", "#FFE2A6"])}" '
+                    f'style="animation:pulse {r.uniform(2.5, 6):.1f}s ease-in-out {-r.uniform(0, 6):.1f}s infinite"/>' for x, y in sky[:75])
+    # a few bright stars that flare now and then, with the spikes a telescope mirror gives them
+    spike = "M0 -{0}L.9 -.9L{0} 0L.9 .9L0 {0}L-.9 .9L-{0} 0L-.9 -.9Z"
+    sparks = "".join(f'<g transform="translate({x} {y})"><g class="k" style="animation-duration:{d}s;animation-delay:-{o}s"><circle r="{n*.75:.0f}" fill="url(#halo)"/><path d="{spike.format(n)}" fill="#FFFFFF"/>'
+                     f'<path d="{spike.format(round(n*.5, 1))}" transform="rotate(45)" fill="#FFFFFF" opacity=".7"/></g></g>'
+                     for x, y, n, d, o in (((404, 40, 13, 8, 2), (30, 262, 10, 11, 6)) if small else ((812, 46, 15, 8, 2), (352, 268, 11, 11, 7), (26, 34, 10, 9.5, 4.5))))
+    loop, line = 18, lambda x0, y0, x1, y1: (f"M{x0} {y0}L{x1} {y1}", math.dist((x0, y0), (x1, y1)))
+    ray, length = bent_light(cx, cy)
+    if small:
+        falls = comet(*line(-10, 214, 150, 296), 1.4, 330, loop, "#FFFFFF", 1.8, 90) + comet(*line(452, 210, 330, 290), 12.2, 230, loop, "#FFE0A0", 1.6, 70)
+    else:
+        falls = (comet(*line(96, -12, 520, 60), 1.2, 520, loop, "#FFFFFF", 2.1, 130) + comet(*line(408, 200, 612, 304), 11.4, 360, loop, "#BFD8FF", 1.7, 90)
+                 + comet(*line(874, 190, 690, 300), 14.6, 250, loop, "#FFE0A0", 1.7, 80))
+    falls += comet(ray, length, 5.2, 400, loop, "#FFF9EA", 2.4, 230, glow=.09)
+    glow = (f'<circle cx="{cx:.0f}" cy="{cy}" r="200" fill="url(#warm)" class="g"/>'
+            f'<ellipse cx="{cx-80:.0f}" cy="{cy+14}" rx="118" ry="1.5" fill="url(#flare)" class="f"/><ellipse cx="{cx-80:.0f}" cy="{cy+14}" rx="46" ry="22" fill="url(#flare)" class="f"/>')
+    fades = "" if small else (f'<rect x="{left-1:.1f}" width="130" height="{H}" fill="url(#fl)"/><rect x="{W-50}" width="50" height="{H}" fill="url(#fr)"/>')
+    x, y = (20, (342, 376, 407, 438)) if small else (38, (104, 146, 178, 246))
     body = (f'<defs><clipPath id="r"><rect width="{W}" height="{H}" rx="18"/></clipPath>'
             f'<linearGradient id="fl"><stop stop-color="{t["bg"]}"/><stop offset="1" stop-color="{t["bg"]}" stop-opacity="0"/></linearGradient>'
             f'<linearGradient id="fr" x1="1" x2="0"><stop stop-color="{t["bg"]}"/><stop offset="1" stop-color="{t["bg"]}" stop-opacity="0"/></linearGradient>'
-            f'<linearGradient id="m" x1="1" y1="1" x2="0" y2="0"><stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>'
+            f'<radialGradient id="head"><stop stop-color="#FFFFFF"/><stop offset=".22" stop-color="#FFF7E0" stop-opacity=".9"/><stop offset=".45" stop-color="#FFE7AE" stop-opacity=".25"/><stop offset="1" stop-color="#FFE7AE" stop-opacity="0"/></radialGradient>'
+            f'<radialGradient id="halo"><stop stop-color="#DCE9FF" stop-opacity=".55"/><stop offset="1" stop-color="#DCE9FF" stop-opacity="0"/></radialGradient>'
+            f'<radialGradient id="warm"><stop offset=".24" stop-color="#FFA94D" stop-opacity="0"/><stop offset=".36" stop-color="#FFA94D" stop-opacity=".26"/><stop offset=".62" stop-color="#FF8A3D" stop-opacity=".09"/><stop offset="1" stop-color="#FF8A3D" stop-opacity="0"/></radialGradient>'
+            f'<radialGradient id="flare"><stop stop-color="#FFF3D6" stop-opacity=".95"/><stop offset=".4" stop-color="#FFC978" stop-opacity=".35"/><stop offset="1" stop-color="#FFB45A" stop-opacity="0"/></radialGradient>'
+            f'<radialGradient id="mist"><stop stop-color="#3D64C4" stop-opacity=".26"/><stop offset="1" stop-color="#3D64C4" stop-opacity="0"/></radialGradient>'
             f'<linearGradient id="n" gradientUnits="userSpaceOnUse" x1="0" x2="240" y1="0" y2="60"><stop stop-color="{t["text"]}"/><stop offset=".5" stop-color="{t["gold"]}"/><stop offset="1" stop-color="{t["text"]}"/>'
             f'<animateTransform attributeName="gradientTransform" type="translate" values="-260 0;620 0;620 0" keyTimes="0;.45;1" dur="7s" repeatCount="indefinite"/></linearGradient></defs>'
             f'<g clip-path="url(#r)"><rect width="{W}" height="{H}" fill="{t["bg"]}"/>'
-            f'<svg x="{W-vw:.1f}" y="0" width="{vw:.1f}" height="{H}" viewBox="0 0 {FW} {FH}"><g class="fx"><g class="fy">'
+            f'<svg x="{left:.1f}" y="0" width="{vw:.1f}" height="300" viewBox="0 0 {FW} {FH}"><g class="fx"><g class="fy">'
             f'<image width="{FW*COLS}" height="{FH*ROWS}" href="data:image/webp;base64,{strip}"/></g></g></svg>'
-            f'<rect x="{W-vw-1:.1f}" width="130" height="{H}" fill="url(#fl)"/><rect x="{W-50}" width="50" height="{H}" fill="url(#fr)"/>'
-            f'{stars}{meteor}</g>'
-            + text(38, 104, "Mohammad Zunayed", 46, "url(#n)", 700, extra='textLength="426" lengthAdjust="spacingAndGlyphs"')
-            + text(38, 146, "I teach computers to look closer", 21, t["text"], 600)
-            + typed(ENDINGS, 38, 178, 15.5, 9.2, 20, t["gold"], t["steel"])
-            + text(38, 246, "Final-year CSE student, BUBT, Dhaka", 15.5, t["mute"])
-            + f'<rect x=".5" y=".5" width="{W-1}" height="{H-1}" rx="17.5" fill="none" stroke="{t["line"]}"/>')
+            f'{fades}<ellipse cx="{W*.16:.0f}" cy="{H}" rx="330" ry="150" fill="url(#mist)"/>{stars}{glow}{sparks}{falls}</g>'
+            + text(x, y[0], "Mohammad Zunayed", 43 if small else 46, "url(#n)", 700, extra=f'textLength="{400 if small else 426}" lengthAdjust="spacingAndGlyphs"')
+            + text(x, y[1], "I teach computers to look closer", 21, t["text"], 600)
+            + typed(ENDINGS, x, y[2], 15.5, 9.2, 20, t["gold"], t["steel"])
+            + text(x, y[3], "Final-year CSE student, BUBT, Dhaka", 15.5, t["mute"])
+            + f'<rect x=".5" y=".5" width="{W-1}" height="{H-1}" rx="17.5" fill="none" stroke="{t["line"]}"/>' + beam(W, H, 17.5, 11, "#FFD98A"))
     row = ROWS / FPS
     css = (f"@keyframes fy{{to{{transform:translateY(-{FH*ROWS}px)}}}}@keyframes fx{{0%{{transform:translateX(0)}}50%,100%{{transform:translateX(-{FW}px)}}}}"
-           f".fy{{animation:fy {row:.4f}s steps({ROWS}) infinite}}.fx{{animation:fx {row*2:.4f}s step-end infinite}}")
-    return svg(W, H, "Mohammad Zunayed. I teach computers to look closer. Final-year CSE student at BUBT, Dhaka. A black hole with a glowing disk turns in the background.", body, css)
+           f".fy{{animation:fy {row:.4f}s steps({ROWS}) infinite}}.fx{{animation:fx {row*2:.4f}s step-end infinite}}"
+           "@keyframes k{0%,100%{opacity:.25;transform:scale(.55)}12%{opacity:1;transform:scale(1)}30%{opacity:.35;transform:scale(.65)}}.k{animation:k 9s ease-in-out infinite}"
+           "@keyframes g{0%,100%{opacity:.45}50%{opacity:1}}.g{animation:g 7s ease-in-out infinite}@keyframes f{0%,100%{opacity:.05}50%{opacity:.55}}.f{animation:f 7s ease-in-out infinite}")
+    return svg(W, H, "Mohammad Zunayed. I teach computers to look closer. Final-year CSE student at BUBT, Dhaka. A black hole with a glowing disk turns in the background while light bends around it.", body, css)
 
 
-# ---------------------------------------------------------------- the name in 3D, drawn with characters
-NBSP = "\u00a0"            # ordinary spaces in a row would be merged into one
-LETTERS = {  # strokes on a unit-high grid
-    "Z": [(0, 1, .7, 1), (.7, 1, 0, 0), (0, 0, .7, 0)],
-    "U": [(0, 1, 0, .12), (0, .12, .14, 0), (.14, 0, .56, 0), (.56, 0, .7, .12), (.7, .12, .7, 1)],
-    "N": [(0, 0, 0, 1), (0, 1, .7, 0), (.7, 0, .7, 1)],
-    "A": [(0, 0, .37, 1), (.37, 1, .74, 0), (.14, .32, .6, .32)],
-    "Y": [(0, 1, .36, .5), (.36, .5, .72, 1), (.36, .5, .36, 0)],
-    "E": [(.62, 1, 0, 1), (0, 1, 0, 0), (0, 0, .62, 0), (0, .5, .52, .5)],
-    "D": [(0, 0, 0, 1), (0, 1, .42, 1), (.42, 1, .68, .74), (.68, .74, .68, .26), (.68, .26, .42, 0), (.42, 0, 0, 0)],
-}
+# ---------------------------------------------------------------- four pictures made of dots
+SCENES = [
+    ("The smallest details", ["Finding early signs of diabetic eye disease", "in photographs, and grading them from 0 to 4."], "Diabetic Retinopathy Grading"),
+    ("What is inside a medicine", ["Finding a medicine, other brands with the", "same ingredient, and a pharmacy nearby."], "HealthBridge BD"),
+    ("Pictures that never leave the hospital", ["A design in which the model travels between", "hospitals and the pictures stay where they are."], "FEDMED-X"),
+    ("Code, line by line", ["Practising English, and getting feedback", "on your code from a language model."], "LexiCode"),
+]
+GROUPS, EACH = 6, 360           # six colours of dots, the same dots in every scene
 
 
-def ascii_name(t, word="ZUNAYED"):
+def dot_scenes():
+    """Four solid shapes as clouds of dots. Returns, for each scene, one (EACH, 3) array per colour."""
     import numpy as np
-    W, H, COLS, ROWS, FRAMES, FPS = 860, 286, 166, 34, 60, 15
-    cw, rh, x0, y0 = 5.0, 7.2, 15, 18
-    # solid letters: a distance field per letter, then points on the faces and the walls
-    half, depth, step = .092, .17, .0095
-    pts, nrm, x = [], [], 0.0
-    for ch in word:
-        s = np.array(LETTERS[ch])
-        wide = s[:, [0, 2]].max()
-        gx, gy = np.meshgrid(np.arange(-.14, wide + .14, step), np.arange(-.14, 1.14, step))
-        a, d = s[:, :2], s[:, 2:] - s[:, :2]
-        q = np.stack([gx, gy], -1)[..., None, :] - a
-        u = np.clip((q * d).sum(-1) / (d * d).sum(-1), 0, 1)
-        dist = np.sqrt(((q - u[..., None] * d) ** 2).sum(-1)).min(-1)
-        dy, dx = np.gradient(dist, step)
-        inside, wall = dist < half, np.abs(dist - half) < step * .75
-        for z, nz in ((depth, 1), (-depth, -1)):
-            p = np.stack([gx[inside] + x, gy[inside], np.full(inside.sum(), z)], 1)
-            pts.append(p); nrm.append(np.tile([0, 0, nz], (len(p), 1)))
-        for z in np.arange(-depth, depth + .001, .016):
-            p = np.stack([gx[wall] + x, gy[wall], np.full(wall.sum(), z)], 1)
-            pts.append(p); nrm.append(np.stack([dx[wall], dy[wall], 0 * dx[wall]], 1))
-        x += wide + .44
-    pts, nrm = np.concatenate(pts), np.concatenate(nrm).astype(float)
-    pts -= [(x - .44) / 2, .5, 0]
-    nrm /= np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-9
-    ramp, out = np.array(list(".:-=+*oxX#%@")), []
-    for f in range(FRAMES):
-        p = 2 * math.pi * f / FRAMES
-        yaw, pitch, roll = .58 * math.sin(p), .24 * math.sin(p + 1.1), .02 * math.sin(p + 2)
-        ry = np.array([[math.cos(yaw), 0, math.sin(yaw)], [0, 1, 0], [-math.sin(yaw), 0, math.cos(yaw)]])
-        rx = np.array([[1, 0, 0], [0, math.cos(pitch), -math.sin(pitch)], [0, math.sin(pitch), math.cos(pitch)]])
-        rz = np.array([[math.cos(roll), -math.sin(roll), 0], [math.sin(roll), math.cos(roll), 0], [0, 0, 1]])
-        m = rz @ rx @ ry
-        q, n = pts @ m.T, nrm @ m.T
-        cam = 9.5
-        s = cam / (cam - q[:, 2])
-        sx = q[:, 0] * s
-        c = np.round(COLS / 2 + (sx - (sx.min() + sx.max()) / 2) * 20.8 - .5).astype(int)      # keep the word centred
-        r = np.round(ROWS / 2 - q[:, 1] * s * 20.8 * cw / rh - .5).astype(int)
-        lx, ly = math.sin(p * 1) * .75, .55
-        L = np.array([lx, ly, .85]); L /= np.linalg.norm(L)
-        front = n[:, 2] > 0
-        ok = front & (c >= 0) & (c < COLS) & (r >= 0) & (r < ROWS)
-        c, r, z, lum, face = c[ok], r[ok], q[ok, 2], np.clip(n[ok] @ L, 0, 1), np.repeat(np.abs(nrm[:, 2]) > .5, 1)[ok]
-        order = np.argsort(z)
-        grid = np.full((ROWS, COLS), " ")
-        kind = np.zeros((ROWS, COLS), int)
-        lum = np.where(face, .5 + .5 * lum ** 2, .12 + .42 * lum)
-        grid[r[order], c[order]] = ramp[np.clip((lum[order] * len(ramp)).astype(int), 0, len(ramp) - 1)]
-        kind[r[order], c[order]] = np.where(face[order], 1, 2)
-        rows = ""
-        for k, cls in ((2, "w"), (1, "f")):
-            for i in range(ROWS):
-                line = "".join(np.where(kind[i] == k, grid[i], " "))
-                body = line.strip()
-                if body:
-                    j = len(line) - len(line.lstrip())
-                    rows += f'<text class="{cls}" x="{x0+j*cw:.1f}" y="{y0+i*rh:.1f}" textLength="{len(body)*cw:.1f}">{escape(body).replace(" ", NBSP)}</text>'
-        out.append(f'<g class="a" style="animation-delay:{f/FPS-FRAMES/FPS:.3f}s">{rows}</g>')
-    r = random.Random(11)
-    dust = "".join(f'<circle cx="{r.uniform(10, W-10):.0f}" cy="{r.uniform(10, H-10):.0f}" r="{r.choice([.7, 1, 1.3])}" fill="#CFE0FF" style="animation:pulse {r.uniform(3, 7):.1f}s ease-in-out {-r.uniform(0, 7):.1f}s infinite"/>' for _ in range(60))
-    body = (f'<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#0D1836"/><stop offset=".5" stop-color="{t["bg"]}"/><stop offset="1" stop-color="#1A1330"/></linearGradient>'
-            f'<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="60" x2="800" y1="60" y2="240"><stop stop-color="#FFF3CF"/><stop offset=".45" stop-color="{t["gold"]}"/><stop offset="1" stop-color="#FF9F5A"/></linearGradient></defs>'
-            f'<rect x=".5" y=".5" width="{W-1}" height="{H-1}" rx="18" fill="url(#bg)" stroke="{t["line"]}"/>{dust}<g>{"".join(out)}</g>'
-            + text(24, H - 16, "3D letters, light and shadow, drawn only with text characters", 13, t["mute"]))
-    life = 100 / FRAMES
-    css = (f"@keyframes a{{0%{{visibility:visible}}{life:.4f}%,100%{{visibility:hidden}}}}.a{{visibility:hidden;animation:a {FRAMES/FPS}s step-end infinite}}.a:first-child{{visibility:visible}}"
-           f".f,.w{{font:700 8.3px {MONO}}}.f{{fill:url(#g)}}.w{{fill:#5A86D8}}")
-    return svg(W, H, "The name ZUNAYED as solid 3D letters that turn in the light, drawn with text characters", body, css)
+    g = np.random.default_rng(328)
+    turn = lambda n: g.uniform(0, 2 * np.pi, n)
+    join = lambda *a: np.concatenate(a)[:EACH]
+
+    def line(n, *pts):                      # dots spread evenly along a line through some points
+        pts = np.array(pts, float)
+        d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]
+        u = (np.arange(n) + g.random(n)) / n * d[-1]
+        return np.stack([np.interp(u, d, pts[:, k]) for k in range(pts.shape[1])], 1)
+
+    def flat(xy, z=0.0, j=.012):            # put 2D dots in space
+        return np.c_[xy + g.normal(0, j, xy.shape), np.zeros(len(xy)) + z]
+
+    # a neural network: a patch of the picture, two layers, and five grades of which one is chosen
+    ringed = lambda x, r, turn_: [(x, r * np.cos(q + turn_), r * np.sin(q + turn_)) for q in np.arange(6) / 6 * 2 * np.pi]
+    patch = [(-1.42, .46 * (i // 3 - 1), .46 * (i % 3 - 1)) for i in range(9)]
+    one, two, grade = ringed(-.50, .74, .2), ringed(.44, .74, .7), [(1.36, .92 - .46 * i, 0) for i in range(5)]
+    def node(n, c, r):
+        q = g.normal(0, 1, (n, 3)); return np.array(c) + q / np.linalg.norm(q, axis=1)[:, None] * r
+    def threads(n, a, b, many):             # some of the connections between two layers
+        pairs = [(p, q) for p in a for q in b]
+        pick = [pairs[i] for i in g.permutation(len(pairs))[:many]]
+        return np.concatenate([line(n // many, p, q) for p, q in pick])
+    best = grade[3]
+    way = [line(38, patch[5], one[0]), line(38, one[0], two[2]), line(40, two[2], best), line(38, patch[2], one[4]), line(38, one[4], two[2])]
+    net = [np.concatenate([node(30, c, .105) for c in one + two]), threads(EACH, patch, one, 30), np.r_[np.concatenate(way), node(EACH - 192, best, .15)],
+           threads(EACH, two, grade, 24), np.r_[np.concatenate([node(26, c, .085) for c in patch]), np.concatenate([node(31, c, .085) for c in grade if c != best]), node(2, best, .15)], threads(EACH, one, two, 30)]
+
+    # a capsule, tilted: one solid half, one clear half with grains in it
+    def shell(n, a, b):                     # surface of a rounded rod between a and b along x
+        x, t = a + (b - a) * (np.arange(n) + g.random(n)) / n, turn(n)
+        r = .52 * np.sqrt(np.clip(1 - (np.clip(np.abs(x) - .80, 0, None) / .52) ** 2, 0, 1))
+        return np.stack([x, r * np.cos(t), r * np.sin(t)], 1)
+    ball = g.normal(0, 1, (EACH, 3)); ball *= (.36 * g.random(EACH) ** (1 / 3) / np.linalg.norm(ball, axis=1))[:, None]
+    t = turn(EACH)
+    seam = np.stack([np.r_[np.full(200, .0), np.full(160, .055)], .545 * np.cos(t), .545 * np.sin(t)], 1)
+    a, tilt = np.radians(28), None
+    tilt = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+    pill = [q @ tilt.T for q in (shell(EACH, .03, 1.32), shell(EACH, -1.32, -.05), shell(EACH, -1.32, -.05), seam, shell(EACH, .03, 1.32), ball * [1.5, 1, 1] - [.62, 0, 0])]
+
+    # a shield with a cross: medical pictures that stay private
+    v = np.linspace(0, 1, 80)
+    side = np.stack([.86 * (1 - np.clip((v - .22) / .78, 0, 1) ** 2.3), .90 - 1.95 * v], 1)
+    w = np.linspace(-.86, .86, 60)
+    top = np.stack([w, .90 + .13 * np.cos(w / .86 * np.pi / 2) ** 2], 1)
+    edge = np.concatenate([top, side, side[::-1] * [-1, 1]])
+    cross = np.array([(-.15, .50), (.15, .50), (.15, .19), (.46, .19), (.46, -.11), (.15, -.11), (.15, -.42), (-.15, -.42), (-.15, -.11), (-.46, -.11), (-.46, .19), (-.15, .19), (-.15, .50)])
+    def filled(n):
+        q = g.uniform(-.46, .46, (n * 6, 2)) + [0, .04]
+        q = q[(np.abs(q[:, 0]) < .15) & (q[:, 1] > -.42) & (q[:, 1] < .50) | (q[:, 1] > -.11) & (q[:, 1] < .19)]
+        return q[:n]
+    inner = edge * .86 + [0, .005]
+    body = g.uniform(-1, 1, (3000, 2)) * [.7, .95] + [0, -.05]
+    body = body[(np.abs(body[:, 0]) < np.interp(-body[:, 1], -side[:, 1], side[:, 0]) * .80) & ((np.abs(body) > [.52, .50]).any(1))]
+    shield = [flat(filled(EACH), .16, 0), flat(filled(EACH), -.02, 0), np.r_[flat(line(190, *edge), .14), flat(line(170, *edge), .08)],
+              np.r_[flat(line(200, *cross), .19, .006), flat(line(160, *cross), .0, .006)], flat(line(EACH, *inner), .15),
+              np.r_[flat(line(160, *edge), -.14), flat(body[:200], -.06)]]
+
+    # </> with thickness
+    def bar(n, *p):                         # a thick stroke with a front, a back and sides
+        q = np.c_[line(n, *p), np.zeros(n)]
+        d = np.gradient(q[np.argsort(np.arange(n))], axis=0)[:, :2]; d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-9
+        o = g.uniform(-1, 1, n); o = np.where(g.random(n) < .55, np.sign(o), o) * .085
+        return q + np.c_[-d[:, 1] * o, d[:, 0] * o, g.choice([-.16, .16], n) + g.normal(0, .012, n)]
+    left, right, slash = ((-.62, .66), (-1.36, 0), (-.62, -.66)), ((.62, .66), (1.36, 0), (.62, -.66)), ((.30, .92), (-.30, -.92))
+    spine = lambda n, p: np.c_[line(n, *p), g.uniform(-.16, .16, n)]
+    code = [bar(EACH, *left), bar(EACH, *right), bar(EACH, *slash), np.r_[bar(180, *left), bar(180, *right)], np.r_[spine(130, left), spine(130, right), spine(100, slash)],
+            np.r_[bar(270, *slash), np.c_[g.normal(0, 1, (90, 2)) * [.9, .5], g.normal(0, .5, 90)]]]
+    return [net, pill, shield, code]
+
+
+def closer(t, small=False):
+    """Four things I look closer at. The same dots fly from one shape to the next.
+
+    Every colour is a single path whose thousands of numbers are animated together,
+    so the browser moves 2,160 dots with six animations.
+    """
+    import numpy as np
+    W, H, cx, cy, size = (440, 502, 220, 142, 112) if small else (860, 312, 636, 158, 120)
+    HOLD, FLY, n = 3.6, 1.5, len(SCENES)
+    D = n * (HOLD + FLY)
+    g = np.random.default_rng(5)
+    k = lambda *v: ";".join(num(x / D) for x in v)
+    scenes = dot_scenes()
+    colors = [("#7FB0F5", "#F2C35B", "#FFFFFF", "#F2C35B"), ("#4F83DB", "#7FB0F5", "#DCE8FF", "#7FB0F5"), ("#F2C35B", "#9CC2F8", "#F2C35B", "#FFFFFF"),
+              ("#C9923A", "#FFFFFF", "#FFF0C2", "#C9DCFF"), ("#FFFFFF", "#FFE2A0", "#7FB0F5", "#C9923A"), ("#8FA9D9", "#FFFFFF", "#5B80C4", "#6D8FD0")]
+    # dots that lie at the same angle in two shapes are matched, so that they flow instead of jumping about
+    for c in range(GROUPS):
+        for s in range(n):
+            q = scenes[s][c]
+            scenes[s][c] = q[np.argsort(np.arctan2(q[:, 1], q[:, 0]) + g.normal(0, .25, len(q)))]
+
+    def flat(q, yaw, pitch):
+        a, b, c, d = math.cos(yaw), math.sin(yaw), math.cos(pitch), math.sin(pitch)
+        x, z = q[:, 0] * a + q[:, 2] * b, -q[:, 0] * b + q[:, 2] * a
+        y, z = q[:, 1] * c - z * d, q[:, 1] * d + z * c
+        f = size * 5.2 / (5.2 - z)
+        return np.stack([cx + x * f, cy - y * f], 1)
+
+    def path(xy):
+        xy = np.round(xy).astype(int)
+        step = np.diff(xy, axis=0, prepend=[[0, 0]])
+        return "M" + "m".join(f"{a}{b}h0" if b < 0 else f"{a} {b}h0" for a, b in step)
+
+    dots = ""
+    swing = (.52, .34, .30, .50)
+    for c in range(GROUPS):
+        late = (c % 3) * .10                                # the colours leave one after another
+        times, shapes, ease = [], [], []
+        for s in range(n):
+            at, q, nxt = s * (HOLD + FLY), scenes[s][c], scenes[(s + 1) % n][c]
+            steps = 5
+            for i in range(steps):
+                u = i / (steps - 1)
+                times.append(at + u * (HOLD - .3) + (late if i == steps - 1 else 0) + (late if i == 0 and s else 0) * 1.0)
+                shapes.append(flat(q, swing[s] * (2 * u - 1), .10 * math.sin(u * math.pi)))
+                ease.append("0 0 1 1" if i < steps - 1 else ".55 0 .85 .55")
+            # half way, the cloud is wound up like a galaxy
+            a, b = flat(q, swing[s], 0), flat(nxt, -swing[(s + 1) % n], 0)
+            mid = (a + b) / 2 - [cx, cy]
+            turn, grow = g.uniform(.35, 1.25, len(mid)), g.uniform(.72, 1.28, len(mid))
+            co, si = np.cos(turn), np.sin(turn)
+            mid = np.stack([(mid[:, 0] * co - mid[:, 1] * si) * grow, (mid[:, 0] * si + mid[:, 1] * co) * grow], 1)
+            times.append(at + HOLD - .3 + late + (FLY + .3) * .46)
+            shapes.append(mid + [cx, cy]); ease.append(".15 .45 .45 1")
+        times.append(D); shapes.append(shapes[0])
+        vals = ";".join(path(q) for q in shapes)
+        cols = [colors[c][s % n] for s in range(n + 1)]
+        ct, cv = [0], [cols[0]]
+        for s in range(n):
+            at = s * (HOLD + FLY)
+            ct += [at + HOLD, at + HOLD + FLY * .8]; cv += [cols[s], cols[s + 1]]
+        ct.append(D); cv.append(cols[n])
+        wide = (2.3, 2.1, 2.2, 1.9, 2.0, 1.7)[c]
+        dots += (f'<path d="{path(shapes[0])}" fill="none" stroke="{cols[0]}" stroke-width="{wide}" stroke-linecap="round" stroke-opacity="{(.95, .85, .95, .8, .9, .6)[c]}">'
+                 f'<animate attributeName="d" dur="{D}s" repeatCount="indefinite" calcMode="spline" keyTimes="{k(*times)}" keySplines="{";".join(ease)}" values="{vals}"/>'
+                 f'<animate attributeName="stroke" dur="{D}s" repeatCount="indefinite" keyTimes="{k(*ct)}" values="{";".join(cv)}"/></path>')
+
+    x, y = (24, 292) if small else (38, 60)
+    words, bars = "", ""
+    for s, (head, lines, name) in enumerate(SCENES):
+        a, b = s * (HOLD + FLY), s * (HOLD + FLY) + HOLD + .35
+        # the last words leave just before the loop starts again
+        on = (f'<animate attributeName="opacity" dur="{D}s" repeatCount="indefinite" keyTimes="{k(0, .35, b - .35, b, D) if not s else k(0, a - .35, a + .15, b - .35, b, D)}" values="{"0;1;1;0;0" if not s else "0;0;1;1;0;0"}"/>'
+              f'<animateTransform attributeName="transform" type="translate" dur="{D}s" repeatCount="indefinite" calcMode="spline" keyTimes="{k(0, .5, b - .35, b, D) if not s else k(0, a - .35, a + .3, b - .35, b, D)}" '
+              f'keySplines="{";".join([".2 .7 .3 1"] * (4 if not s else 5))}" values="{"0 12;0 0;0 0;0 -8;0 -8" if not s else "0 12;0 12;0 0;0 0;0 -8;0 -8"}"/>')
+        two = head if width(head, 27) < 390 else None
+        heads = [head] if two else ["Pictures that never", "leave the hospital"]
+        words += f'<g opacity="{0 if s else 1}">{on}' + "".join(text(x, y + 44 + j * 33, h, 27, t["text"], 700) for j, h in enumerate(heads))
+        base = y + 44 + len(heads) * 33
+        words += "".join(text(x, base + 2 + j * 23, q, 16, t["mute"]) for j, q in enumerate(lines)) + text(x, base + 58, name, 15, t["gold"], 600) + "</g>"
+        bw = (W - 2 * x - 3 * 8) / 4 if small else 86
+        bx, by = x + s * (bw + 8), H - (24 if small else 40)
+        full = k(0, max(a, .001), a + HOLD + FLY - .05, D) if s < n - 1 else k(0, a, D - .02, D)
+        bars += (f'<rect x="{bx:.1f}" y="{by}" width="{bw:.1f}" height="4" rx="2" fill="#FFFFFF" fill-opacity=".14"/><rect x="{bx:.1f}" y="{by}" width="0" height="4" rx="2" fill="{t["gold"]}">'
+                 f'<animate attributeName="width" dur="{D}s" repeatCount="indefinite" keyTimes="{full}" values="0;0;{bw:.1f};{bw:.1f}"/></rect>')
+    r = random.Random(21)
+    sky = [(r.uniform(10, W - 10), r.uniform(10, H - 10)) for _ in range(90)]
+    dust = "".join(f'<circle cx="{a:.0f}" cy="{b:.0f}" r="{r.choice([.7, 1, 1.2])}" fill="#CFE0FF" style="animation:pulse {r.uniform(3, 7):.1f}s ease-in-out {-r.uniform(0, 7):.1f}s infinite"/>' for a, b in sky if a > 430 or b > 280 or b < 36)
+    body = (f'<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#0E1A3A"/><stop offset=".55" stop-color="{t["bg"]}"/><stop offset="1" stop-color="#0D1738"/></linearGradient>'
+            f'<radialGradient id="aura"><stop stop-color="#4A78D6" stop-opacity=".30"/><stop offset=".6" stop-color="#3A5FB8" stop-opacity=".09"/><stop offset="1" stop-color="#3A5FB8" stop-opacity="0"/></radialGradient></defs>'
+            f'<rect x=".5" y=".5" width="{W-1}" height="{H-1}" rx="17.5" fill="url(#bg)" stroke="{t["line"]}"/>'
+            f'<ellipse cx="{cx}" cy="{cy}" rx="{size*1.9:.0f}" ry="{size*1.25:.0f}" fill="url(#aura)"/>{dust if not small else ""}{dots}'
+            + text(x, y - 6, "What I look closer at", 14.5, t["steel"], 600) + words + bars)
+    alt = "Four things I look closer at, drawn with flying dots. " + " ".join(f"{h}: {' '.join(l)} ({p})." for h, l, p in SCENES)
+    return svg(W, H, alt, body)
 
 
 # ---------------------------------------------------------------- cards
@@ -265,10 +454,14 @@ def icon(kind, t):
         d = "M2 24H13L18 11L26 37L31 24H46"
         return (f'<path d="{d}" {s} stroke="{m}"/><path d="{d}" {s} stroke="{g}" pathLength="100" stroke-dasharray="32 68">'
                 f'<animate attributeName="stroke-dashoffset" from="100" to="0" dur="2.4s" repeatCount="indefinite"/></path>')
-    if kind == "eye":
-        return (f'<path d="M3 24Q24 4 45 24Q24 44 3 24Z" {s} stroke="{b}"/><circle cx="24" cy="24" r="7" {s} stroke="{g}"/>'
-                f'<path d="M24 7V41" stroke="{g}" stroke-width="2" opacity=".8"><animateTransform attributeName="transform" '
-                f'type="translate" values="-17 0;17 0;-17 0" dur="4s" repeatCount="indefinite"/></path>')
+    if kind == "grade":                                                      # five steps, the light runs over them and stays on one
+        out = ""
+        for i in range(5):
+            x, top = 5 + i * 9.5, 33 - i * 6.5
+            a, z = i * .09, (.86 if i == 3 else i * .09 + .09)
+            out += (f'<path d="M{x} 42V{top}" stroke="{m}" stroke-width="5.6" stroke-linecap="round"/><path d="M{x} 42V{top}" stroke="{b if i == 3 else g}" stroke-width="5.6" stroke-linecap="round" opacity="0">'
+                    f'<animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;{a + .001:.3f};{a + .04:.3f};{z:.3f};{z + .07:.3f};1" dur="5s" repeatCount="indefinite"/></path>')
+        return out
     if kind == "fed":
         out = ""
         for i, (x, y) in enumerate([(24, 6), (41, 34), (7, 34)]):
@@ -293,7 +486,7 @@ PROJECTS = [
     ("healthbridge", "HealthBridge BD", "Team capstone, working prototype", "pulse",
      ["Helps people in Bangladesh find a medicine, a", "pharmacy or a doctor nearby, in Bangla or", "English. Runs on sample data."],
      ["Flutter", "FastAPI", "PostGIS", "Next.js"]),
-    ("retinopathy", "Diabetic Retinopathy Grading", "Research, ongoing", "eye",
+    ("retinopathy", "Diabetic Retinopathy Grading", "Research, ongoing", "grade",
      ["Grades eye damage from 0 to 4 on photographs", "of the retina. Swin-Tiny reaches an out-of-fold", "QWK of 0.9104 on 2,929 images."],
      ["PyTorch", "timm", "Swin-Tiny"]),
     ("fedmedx", "FEDMED-X", "Research, first parts written", "fed",
@@ -317,7 +510,7 @@ def card(p, t, i):
             + text(86, 60, name, 18.5, t["text"], 650) + text(86, 80, kind, 13, t["gold"], 500)
             + "".join(text(24, 114 + j * 20, d, 14, t["mute"]) for j, d in enumerate(desc))
             + chips(tech, 24, 174, CW - 16, t)[0])
-    return glass(CW, 222, f"{name}. {kind}. {' '.join(desc)} Built with {', '.join(tech)}.", body, hover=(i, len(PROJECTS)))
+    return glass(CW, 230, f"{name}. {kind}. {' '.join(desc)} Built with {', '.join(tech)}.", body, hover=(i, len(PROJECTS)))
 
 
 FACTS = [
@@ -336,7 +529,7 @@ def fact(f, t, i):
     body = (f'<g transform="translate(20 38)" fill="none" stroke="{t["gold"] if i % 2 == 0 else t["steel"]}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">{art}</g>'
             + text(68, 61, name, 17, t["text"], 650) + "".join(text(20, 94 + j * 20, s, 14, t["mute"]) for j, s in enumerate(lines)))
     kind = ("gold", "steel")[i % 2]
-    return glass(w, 160, f"{name}: {' '.join(lines)}", body, balls=((kind, 232, 24, 17), (("steel", "gold")[i % 2], 246, None, 9)), hover=(i, len(FACTS)))
+    return glass(w, 168, f"{name}: {' '.join(lines)}", body, balls=((kind, 232, 24, 17), (("steel", "gold")[i % 2], 246, None, 9)), hover=(i, len(FACTS)))
 
 
 # ---------------------------------------------------------------- live demos
@@ -361,10 +554,10 @@ DH = 336
 
 def demo(t, title, sub, alt, body):
     dy = TOP - 2
-    return glass(CW, DH + 8, alt, f'<g transform="translate(0 {dy})">' + text(22, 35, title, 16.5, t["text"], 650)
+    return glass(CW, DH + 16, alt, f'<g transform="translate(0 {dy})">' + text(22, 35, title, 16.5, t["text"], 650)
                  + text(CW - 22, 35, sub, 12.5, t["mute"], extra='text-anchor="end"')
                  + f'<path d="M5 50H{CW-5}" stroke="#FFFFFF" stroke-opacity=".12"/>{body}</g>',
-                 balls=(("gold", 300, 20, 17), ("steel", 396, None, 13)))
+                 balls=(("gold", 300, 21, 17), ("steel", 396, None, 13)))
 
 
 # (train loss, validation QWK) per epoch: Swin-Tiny, fold 3 of 0-4 (the median fold), from stage5_swin_tiny.ipynb
@@ -516,7 +709,7 @@ STACK = [("Languages", ["Python", "C++", "JavaScript", "TypeScript", "Dart"]),
          ("Web and mobile", ["React", "Next.js", "Three.js", "Tailwind CSS", "FastAPI", "Flutter", "Firebase"]),
          ("Data and tools", ["PostgreSQL", "Firestore", "Git", "GitHub"]),
          ("Learning now", ["Pandas", "NumPy", "C", "Node.js", "MySQL", "MongoDB", "Figma"])]
-SH = 430
+SH = 438
 
 
 def sphere(t):
@@ -589,9 +782,12 @@ def calendar():
     return data["data"]["user"]["contributionsCollection"]["contributionCalendar"]
 
 
-def activity(cal, t):
-    """Every day of the last year is a tile; days with contributions are buildings."""
-    W, H, ox, oy = 860, 340, 78, 116
+def activity(cal, t, small=False):
+    """Every day of the last year is a tile; days with contributions are buildings.
+
+    small=True is the version for phones, which shows the last half year.
+    """
+    W, H, ox, oy = (440, 292, 64, 138) if small else (860, 340, 78, 116)
     wx, wy, dx, dy = 13.7, 2.75, -7.6, 6.1          # screen steps for one week and one day
     weeks = cal["weeks"]
     days = [d for w in weeks for d in w["contributionDays"]]
@@ -602,7 +798,7 @@ def activity(cal, t):
     shade = lambda c, k: "#" + "".join(f"{int(int(c[i:i+2], 16) * k):02X}" for i in (1, 3, 5))
     pt = lambda x, y: f"{x:.1f} {y:.1f}"
     ground, city, defs, months, last = "", "", "", "", None
-    for i, w in enumerate(weeks):
+    for i, w in enumerate(weeks[-26:] if small else weeks):
         first = date.fromisoformat(w["contributionDays"][0]["date"])
         if first.month != last:
             if last is not None or first.day < 15:
@@ -628,11 +824,13 @@ def activity(cal, t):
                      f'<path d="M{pt(*up(A))}L{pt(*up(B))}L{pt(*up(C))}L{pt(*up(E))}Z" fill="{c}"/></g></g>')
     active = sum(d["contributionCount"] > 0 for d in days)
     r = random.Random(3)
-    stars = "".join(f'<circle cx="{r.uniform(12, W-12):.0f}" cy="{r.uniform(10, 150):.0f}" r="{r.choice([.7, 1, 1.3])}" fill="#CFE0FF" style="animation:pulse {r.uniform(3, 7):.1f}s ease-in-out {-r.uniform(0, 7):.1f}s infinite"/>' for _ in range(55))
+    sky = [(r.uniform(12, W - 12), r.uniform(10, 150)) for _ in range(40 if small else 66)]
+    stars = "".join(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r.choice([.7, 1, 1.3])}" fill="#CFE0FF" style="animation:pulse {r.uniform(3, 7):.1f}s ease-in-out {-r.uniform(0, 7):.1f}s infinite"/>'
+                    for x, y in sky if not (24 < y < 72 and x < (410 if small else 350)))
     body = (f'<defs>{defs}<linearGradient id="sky" x2="0" y2="1"><stop stop-color="{t["bg"]}"/><stop offset="1" stop-color="#14224A"/></linearGradient></defs>'
             f'<rect x=".5" y=".5" width="{W-1}" height="{H-1}" rx="18" fill="url(#sky)" stroke="{t["line"]}"/>{stars}'
             + text(28, 42, f'{cal["totalContributions"]} contributions in the last year', 19, t["text"], 650)
-            + text(28, 64, f"{active} active days, up to {peak} in one day", 14, t["mute"])
+            + text(28, 64, f"{active} active days, up to {peak} in one day" + (". The last six months:" if small else ""), 14, t["mute"])
             + ground + city + months)
     css = "@keyframes wave{0%,22%,100%{transform:none}11%{transform:translateY(var(--h))}}.b{animation:wave 9s ease-in-out infinite}"
     return svg(W, H, f'A city of {cal["totalContributions"]} contributions in the last year on {active} active days. Each building is one day.', body, css)
@@ -644,10 +842,14 @@ def save(name, content):
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    save("activity", activity(calendar(), T))
+    cal = calendar()
+    save("activity", activity(cal, T))
+    save("activity-small", activity(cal, T, small=True))
     if "--activity" not in sys.argv:
         save("header", hero(T))
-        save("name", ascii_name(T))
+        save("header-small", hero(T, small=True))
+        save("closer", closer(T))
+        save("closer-small", closer(T, small=True))
         for i, f in enumerate(FACTS):
             save("fact-" + f[0], fact(f, T, i))
         for name, fn in DEMOS:

@@ -7,7 +7,8 @@ Every pixel is a light ray followed backwards through the curved space around a
 non-rotating black hole (Schwarzschild metric, units where the horizon is at r = 1).
 For a photon with angular momentum h the path obeys   a = -1.5 h^2 x / r^5.
 The camera never moves, so the paths are traced once and only the glowing disk is
-redrawn for each frame.
+redrawn for each frame. Pixels on a sharp edge, such as the thin ring of light around
+the shadow, get 64 rays each instead of 4.
 """
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -16,7 +17,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
-W, H, SS = 540, 338, 2                 # frame size and supersampling
+W, H, SS, FINE = 540, 338, 2, 8       # frame size, rays per pixel side, and the same on sharp edges
 COLS, ROWS = 2, 32                     # film strip layout: 64 frames
 BG = np.array([7, 12, 26], np.float32) / 255
 CAM_R, INCL, ROLL, SPAN = 24.0, np.radians(81.5), np.radians(-13), 27.0
@@ -24,11 +25,10 @@ R_IN, R_OUT = 2.7, 10.8
 OUT = Path(__file__).with_name("blackhole.webp")
 
 
-def trace(rows):
-    """Follow the rays of some image rows. Returns disk hits, capture mask and exit directions."""
-    y, x = np.meshgrid(rows, np.arange(W * SS), indexing="ij")
-    u = ((x + .5) / (W * SS) - .53) * SPAN
-    v = -((y + .5) / (H * SS) - .5) * SPAN * H / W
+def trace(spots):
+    """Follow the rays through some points of the image. Returns disk hits, capture mask and exit directions."""
+    u = (spots[:, 0] / W - .53) * SPAN
+    v = -(spots[:, 1] / H - .5) * SPAN * H / W
     u, v = u * np.cos(ROLL) - v * np.sin(ROLL), u * np.sin(ROLL) + v * np.cos(ROLL)
     cam = CAM_R * np.array([0, np.cos(INCL), -np.sin(INCL)])
     fwd = -cam / CAM_R
@@ -116,7 +116,7 @@ RAMP = np.array([[0, 0, 0], [70, 27, 8], [186, 104, 28], [238, 184, 84], [255, 2
 
 
 def frame(args):
-    k, hits, caught, sky = args
+    k, hits, caught, sky, pixel, weight = args
     tex = gas(k / (COLS * ROWS))
     light, clear = np.zeros(len(hits), np.float32), np.ones(len(hits), np.float32)
     for c in range(3):
@@ -129,7 +129,7 @@ def frame(args):
     tone = 1 - np.exp(-light)
     rgb = np.stack([np.interp(tone, STOPS, RAMP[:, c]) for c in range(3)], 1).astype(np.float32)
     rgb += np.where(caught[:, None], 0, BG + sky) * clear[:, None]
-    im = rgb.reshape(H * SS, W * SS, 3).reshape(H, SS, W, SS, 3).mean((1, 3))
+    im = np.stack([np.bincount(pixel, rgb[:, c] * weight, W * H) for c in range(3)], 1).reshape(H, W, 3).astype(np.float32)
     # bloom
     base = Image.fromarray((np.clip(im - BG, 0, 1) * 255).astype(np.uint8))
     for rad, amt in ((3, .22), (11, .22), (30, .20)):
@@ -156,17 +156,40 @@ def stars(d):
     return sky[i, j]
 
 
+def rays(pixels, n):
+    """n x n points inside each of the given pixels."""
+    o = (np.arange(n) + .5) / n
+    ox, oy = (g.ravel() for g in np.meshgrid(o, o))
+    return np.stack([(pixels % W)[:, None] + ox, (pixels // W)[:, None] + oy], -1).reshape(-1, 2), np.repeat(pixels, n * n)
+
+
 if __name__ == "__main__":
     only = int(sys.argv[1]) if len(sys.argv) > 1 else None      # draw a single test frame
     with ProcessPoolExecutor(8) as pool:
-        parts = list(pool.map(trace, np.array_split(np.arange(H * SS), 24)))
-        hits, caught, away = (np.concatenate([p[i] for p in parts]) for i in range(3))
+        def follow(spots):
+            parts = list(pool.map(trace, np.array_split(spots, 32)))
+            return [np.concatenate([p[i] for p in parts]) for i in range(3)]
+
+        spots, pixel = rays(np.arange(W * H), SS)
+        found = follow(spots)
+        # a pixel is on an edge when its rays do not all meet the same things
+        kind = ((found[0][:, :, 0] > 0).sum(1) * 2 + found[1]).reshape(W * H, -1)
+        edge = (np.ptp(kind, axis=1) > 0).reshape(H, W)
+        edge[1:-1, 1:-1] |= edge[:-2, 1:-1] | edge[2:, 1:-1] | edge[1:-1, :-2] | edge[1:-1, 2:]
+        edge = edge.ravel()
+        spots, extra = rays(np.flatnonzero(edge), FINE)
+        keep = ~edge[pixel]
+        hits, caught, away = (np.concatenate([a[keep], b]) for a, b in zip(found, follow(spots)))
+        pixel = np.concatenate([pixel[keep], extra])
+        weight = np.where(edge[pixel], 1 / FINE ** 2, 1 / SS ** 2).astype(np.float32)
         sky = np.where(caught[:, None], 0, stars(away)).astype(np.float32)
+        print(len(pixel), "rays,", edge.sum(), "edge pixels")
+        job = lambda k: (k, hits, caught, sky, pixel, weight)
         if only is not None:
-            Image.fromarray(frame((only, hits, caught, sky))).save(OUT.with_name("test.png"))
+            Image.fromarray(frame(job(only))).save(OUT.with_name("test.png"))
             sys.exit()
         strip = Image.new("RGB", (W * COLS, H * ROWS))
-        for k, im in enumerate(pool.map(frame, ((k, hits, caught, sky) for k in range(COLS * ROWS)))):
+        for k, im in enumerate(pool.map(frame, map(job, range(COLS * ROWS)))):
             strip.paste(Image.fromarray(im), (k // ROWS * W, k % ROWS * H))
     strip.save(OUT, quality=58, method=6)
     print(OUT.name, round(OUT.stat().st_size / 1e6, 2), "MB")

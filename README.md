@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://zunayed.me/"><img src="assets/header.svg" alt="Mohammad Zunayed. I teach computers to look closer. Final-year CSE student at BUBT, Dhaka." width="100%"></a>
+  <a href="https://zunayed.me/"><picture><source media="(max-width: 600px)" srcset="assets/header-small.svg"><img src="assets/header.svg" alt="Mohammad Zunayed. I teach computers to look closer. Final-year CSE student at BUBT, Dhaka." width="100%"></picture></a>
 </p>
 
 <p align="center">
@@ -30,6 +30,10 @@ I'm open to **internships, research collaborations and junior roles** in machine
 ## Projects
 
 <p align="center">
+  <a href="https://zunayed.me/projects"><picture><source media="(max-width: 600px)" srcset="assets/closer-small.svg"><img src="assets/closer.svg" alt="Four things I look closer at: the smallest details in medical images, what is inside a medicine, pictures that never leave the hospital, and code, line by line" width="100%"></picture></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/zunayed328/healthbridge-bd"><img src="assets/project-healthbridge.svg" alt="HealthBridge BD: find a medicine, a pharmacy or a doctor nearby" width="412"></a>
   <a href="https://github.com/zunayed328/Diabetic-Retinopathy-Gated-Fusion-PyTorch"><img src="assets/project-retinopathy.svg" alt="Diabetic Retinopathy Grading: ongoing research in PyTorch" width="412"></a>
   <a href="https://github.com/zunayed328/Federated-Self-Supervised-Learning-for-Medical-Image-Classification-"><img src="assets/project-fedmedx.svg" alt="FEDMED-X: federated learning for medical images, first parts written" width="412"></a>
@@ -41,10 +45,18 @@ I'm open to **internships, research collaborations and junior roles** in machine
 **More work:** [DataMind AI](https://github.com/zunayed328/DataMind_AI), [AI Perimeter Defense](https://github.com/zunayed328/AI-Perimeter-Defense), [Cognixeno Tech](https://github.com/zunayed328/Cognixeno_Tech), [Bank Management System in C++](https://github.com/zunayed328/Bank-Management-System), or [see all repositories](https://github.com/zunayed328?tab=repositories).
 
 <p align="center">
-  <img src="assets/name.svg" alt="My name as solid 3D letters that turn in the light, drawn with text characters" width="100%">
+  <a href="https://github.com/zunayed328/zunayed328/blob/main/scripts/film/patch.js"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/patch-still.webp"><source media="(max-width: 600px)" type="image/avif" srcset="assets/patch-small.avif"><source type="image/avif" srcset="assets/patch.avif"><img src="assets/patch.webp" alt="My name in gold letters. Bug, a small flying creature, keeps breaking pieces off the letters and running away with them. Patch, a furry blue creature, chases after it, brings every piece back and mends the letters." width="100%"></picture></a>
 </p>
 
+<p align="center"><sub>Bug breaks it. Patch fixes it.</sub></p>
+
 ## How my work runs
+
+A model starts as an idea and rolls on from there. It becomes code, it trains in a bowl shaped like a loss surface, it has to pass its tests, and then it ships. Sometimes a bug rides along, and that is what the tests are for. The whole machine is drawn by code, without a 3D library. [Read the code](scripts/film).
+
+<p align="center">
+  <a href="https://github.com/zunayed328/zunayed328/blob/main/scripts/film/marble.js"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/marble-still.webp"><source media="(max-width: 600px)" type="image/avif" srcset="assets/marble-small.avif"><source type="image/avif" srcset="assets/marble.avif"><img src="assets/marble.webp" alt="A marble machine that shows how my work runs. A golden marble falls out of a light bulb, types a few lines of PyTorch by rolling over keys, circles down a glass bowl while the loss falls, passes three tests and starts a rocket. When a bug rides on the marble, the test stops it and a furry blue creature lifts the bug off." width="100%"></picture></a>
+</p>
 
 The training curve is replayed from a real run in my retinopathy notebook. The other panels show the ideas and systems behind my projects.
 
@@ -53,6 +65,10 @@ The training curve is replayed from a real run in my retinopathy notebook. The o
   <img src="assets/demo-bfs.svg" alt="Breadth-first search finds the shortest path through a maze, next to its C++ code" width="412">
   <a href="https://github.com/zunayed328/healthbridge-bd"><img src="assets/demo-architecture.svg" alt="How HealthBridge BD is built: Flutter app, Next.js admin, FastAPI backend and database" width="412"></a>
   <a href="https://github.com/zunayed328/Federated-Self-Supervised-Learning-for-Medical-Image-Classification-"><img src="assets/demo-federated.svg" alt="The FEDMED-X design: hospitals train locally and share only model updates" width="412"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/zunayed328/zunayed328/blob/main/scripts/film/dragons.js"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/dragons-still.webp"><source media="(max-width: 600px)" type="image/avif" srcset="assets/dragons-small.avif"><source type="image/avif" srcset="assets/dragons.avif"><img src="assets/dragons.webp" alt="Three little dragons on a golden wire. The smallest one flies in, sneezes a few blue sparks, tips over, climbs back up and tries again." width="100%"></picture></a>
 </p>
 
 ## Tools I use
@@ -65,11 +81,15 @@ The training curve is replayed from a real run in my retinopathy notebook. The o
 ## A year of code
 
 <p align="center">
-  <img src="assets/activity.svg" alt="My GitHub contributions over the last year as a city: each building is one day" width="100%">
+  <picture><source media="(max-width: 600px)" srcset="assets/activity-small.svg"><img src="assets/activity.svg" alt="My GitHub contributions over the last year as a city: each building is one day" width="100%"></picture>
 </p>
 
 ## Get in touch
 
+<p align="center">
+  <a href="mailto:mdzunayed2002@gmail.com"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/letter-still.webp"><source type="image/avif" srcset="assets/letter.avif"><img src="assets/letter.webp" alt="A little dragon holding a letter. Click it to write me an email." width="190"></picture></a>
+</p>
+
 The quickest way to reach me is [email](mailto:mdzunayed2002@gmail.com) or [LinkedIn](https://www.linkedin.com/in/mohammad-zunayed-7793122a3/). I'm happy to talk about research, internships or a project you have in mind.
 
-<sub>The black hole is ray-traced from the equations of curved space. The [code that draws everything here](scripts) is in this repository.</sub>
+<sub>The black hole is ray-traced from the equations of curved space, and every creature on this page is modelled, moved and lit by code alone. The [code that draws everything here](scripts) is in this repository.</sub>
